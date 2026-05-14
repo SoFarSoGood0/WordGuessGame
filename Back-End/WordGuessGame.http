@@ -1,0 +1,22 @@
+@WordGuessGame_HostAddress = http://localhost:7002
+
+POST {{WordGuessGame_HostAddress}}/api/Game/new
+Content-Type: application/json
+
+{
+  "difficulty": 1,
+  "lives": 5
+}
+
+###
+
+POST {{WordGuessGame_HostAddress}}/api/Game/1/guess
+Content-Type: application/json
+
+{
+  "guess": "a"
+}
+
+###
+
+GET {{WordGuessGame_HostAddress}}/api/Game/leaderboard

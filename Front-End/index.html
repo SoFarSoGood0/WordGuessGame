@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WordGuessGame</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --card: rgba(15, 23, 42, 0.72);
+      --card-border: rgba(148, 163, 184, 0.18);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      overflow-x: hidden;
+      overflow-y: scroll;
+      scrollbar-gutter: stable;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.24), transparent 22%),
+        radial-gradient(circle at 80% 16%, rgba(168, 85, 247, 0.28), transparent 24%),
+        radial-gradient(circle at 85% 78%, rgba(16, 185, 129, 0.18), transparent 22%),
+        radial-gradient(circle at 16% 82%, rgba(251, 191, 36, 0.14), transparent 20%),
+        linear-gradient(135deg, #040816 0%, #07111d 42%, #050816 100%);
+      background-attachment: fixed;
+    }
+
+    .display-font { font-family: 'Space Grotesk', sans-serif; }
+    .mono-font { font-family: 'IBM Plex Mono', monospace; }
+
+    .glass {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(22px);
+    }
+
+    .ambient-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(70px);
+      opacity: 0.55;
+      pointer-events: none;
+      animation: float 16s ease-in-out infinite;
+    }
+
+    .orb-one {
+      width: 26rem;
+      height: 26rem;
+      left: -6rem;
+      top: -4rem;
+      background: rgba(56, 189, 248, 0.18);
+    }
+
+    .orb-two {
+      width: 22rem;
+      height: 22rem;
+      right: -6rem;
+      top: 8rem;
+      background: rgba(168, 85, 247, 0.16);
+      animation-delay: -4s;
+    }
+
+    .orb-three {
+      width: 20rem;
+      height: 20rem;
+      left: 34%;
+      bottom: -7rem;
+      background: rgba(16, 185, 129, 0.12);
+      animation-delay: -8s;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(12px, -18px, 0) scale(1.04); }
+    }
+
+    .avatar-btn {
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(15, 23, 42, 0.66);
+      min-width: 0;
+    }
+
+    .avatar-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .avatar-selected {
+      border-color: rgba(45, 212, 191, 0.95);
+      box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.3), 0 0 24px rgba(45, 212, 191, 0.18);
+      transform: translateY(-2px) scale(1.01);
+    }
+
+    #masked-word {
+      letter-spacing: 0.16em;
+      text-shadow: 0 0 24px rgba(124, 58, 237, 0.2);
+    }
+
+    .floating-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      border-radius: 9999px;
+      padding: .45rem .8rem;
+      font-size: .82rem;
+      color: #dbeafe;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      white-space: nowrap;
+    }
+
+    .slide-up { animation: slideUp .28s ease-out; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="ambient-orb orb-one"></div>
+  <div class="ambient-orb orb-two"></div>
+  <div class="ambient-orb orb-three"></div>
+
+  <main class="relative mx-auto max-w-6xl overflow-x-hidden px-4 py-6 md:px-6 lg:px-8 lg:py-10">
+    <header class="mb-8 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+      <div class="max-w-3xl">
+        <p class="text-xs font-semibold uppercase tracking-[0.45em] text-cyan-300/90">WordGuessGame</p>
+        <h1 class="display-font mt-2 text-4xl font-bold tracking-tight text-white md:text-5xl">Kelime Tahmin Arenası</h1>
+        <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300 md:text-base">
+          Zorluk seç, avatarını belirle ve kelimeleri bitir. Her turda yeni bir kelime gelir, skorun büyür, leaderboard güncellenir.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-3 lg:justify-end">
+        <button id="info-button" type="button" class="floating-chip hover:bg-slate-800/90">
+          <span>?</span>
+          Nasıl Oynanır
+        </button>
+        <button id="leaderboard-icon-button" type="button" class="floating-chip hover:bg-slate-800/90">
+          <span>🏆</span>
+          Liderlik Tablosu
+        </button>
+        <span id="backend-status" class="floating-chip border-emerald-400/20 bg-emerald-500/10 text-emerald-100">
+          Backend: kontrol ediliyor
+        </span>
+      </div>
+    </header>
+
+    <section class="grid gap-6 2xl:grid-cols-[340px_minmax(0,1fr)]">
+      <aside class="glass min-w-0 rounded-3xl p-5 md:p-6 2xl:sticky 2xl:top-6 2xl:self-start">
+        <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.35em] text-cyan-300/90">Hazırlık</p>
+            <h2 class="display-font mt-1 text-2xl font-bold text-white">Avatar ve ayarlar</h2>
+          </div>
+          <span class="rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/20">Canlı</span>
+        </div>
+
+        <div id="message-box" class="slide-up mt-4 hidden rounded-2xl border px-4 py-3 text-sm font-medium"></div>
+
+        <div id="avatar-selection-area" class="mt-5">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-semibold text-white">Avatar seç</h3>
+              <p class="text-sm text-slate-400">Modern karakterlerden birini al, oyun boyunca görünsün.</p>
+            </div>
+            <span class="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-300 ring-1 ring-white/10">5 seçenek</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-3" id="avatar-options"></div>
+        </div>
+
+        <div class="mt-6 rounded-2xl border border-white/10 bg-white/5 p-4">
+          <label for="username-input" class="mb-2 block text-sm font-semibold text-slate-200">Kullanıcı adı</label>
+          <input id="username-input" type="text" maxlength="15" placeholder="Oyuncu adı"
+            class="w-full rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-400/20" />
+
+          <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="difficulty" class="mb-2 block text-sm font-semibold text-slate-200">Zorluk</label>
+              <select id="difficulty" class="w-full rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 text-slate-100 outline-none focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-400/20">
+                <option value="1">Kolay</option>
+                <option value="2">Orta</option>
+                <option value="3">Zor</option>
+              </select>
+            </div>
+            <div>
+              <label for="life-count" class="mb-2 block text-sm font-semibold text-slate-200">Can sayısı</label>
+              <select id="life-count" disabled class="w-full rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 text-slate-100 outline-none opacity-70">
+                <option value="3">3 can</option>
+                <option value="5" selected>5 can</option>
+                <option value="7">7 can</option>
+              </select>
+              <p class="mt-2 text-xs text-slate-500">Can sayısı zorluğa göre otomatik belirlenir.</p>
+            </div>
+          </div>
+
+          <button id="start-game-button" type="button" class="mt-5 inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-cyan-400 to-violet-500 px-4 py-3.5 font-semibold text-white shadow-lg shadow-violet-500/20 transition hover:scale-[1.01] hover:from-cyan-300 hover:to-violet-400">
+            Yeni Oyun Başlat
+          </button>
+        </div>
+
+        <div class="mt-6 rounded-2xl border border-white/10 bg-slate-950/40 p-4">
+          <div class="flex items-center gap-4">
+            <img id="player-avatar" alt="Oyuncu avatarı" class="hidden h-14 w-14 shrink-0 rounded-xl object-contain ring-1 ring-white/10" />
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.35em] text-cyan-300/90">Seçili avatar</p>
+              <h3 id="avatar-name-display" class="display-font mt-1 text-xl font-bold text-white">Kral</h3>
+              <p class="text-sm text-slate-400">Oyun sırasında yanında gösterilir.</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="glass min-w-0 rounded-3xl p-5 md:p-6">
+        <div id="game-container" class="hidden">
+          <div class="flex flex-col gap-4 border-b border-white/10 pb-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.35em] text-violet-300/90">Oyun alanı</p>
+              <h2 class="display-font mt-1 text-2xl font-bold text-white">Kelimeyi çöz</h2>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="floating-chip">Kelime: <strong id="words-guessed">0</strong></span>
+              <span class="floating-chip">Skor: <strong id="total-score">0</strong></span>
+              <span class="floating-chip">Can: <strong id="lives-left">0</strong></span>
+            </div>
+          </div>
+
+          <div class="mt-5 grid gap-5 2xl:grid-cols-[300px_minmax(0,1fr)]">
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4 min-w-0">
+              <div class="flex items-center gap-4">
+                <img id="player-avatar-game" alt="Oyuncu avatarı" class="hidden h-16 w-16 shrink-0 rounded-xl object-contain ring-1 ring-white/10" />
+                <div class="flex-1">
+                  <p class="text-sm text-slate-400">Seçili karakter</p>
+                  <h3 id="avatar-name-display-game" class="display-font text-xl font-bold text-white">Kral</h3>
+                  <div class="mt-3 h-3 overflow-hidden rounded-full bg-slate-800">
+                    <div id="health-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-lime-400 to-amber-400 transition-all duration-300" style="width: 100%;"></div>
+                  </div>
+                  <p class="mt-2 text-xs text-slate-400">Can: <span id="current-health-display" class="font-semibold text-slate-200"></span></p>
+                </div>
+              </div>
+
+              <div class="mt-5 rounded-2xl bg-slate-950/50 p-4 text-center">
+                <p class="text-xs font-semibold uppercase tracking-[0.35em] text-cyan-300/90">Gizli kelime</p>
+                <div id="masked-word" class="mono-font mt-3 break-words text-3xl font-bold text-white sm:text-4xl"></div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4 min-w-0">
+              <div class="grid gap-4 lg:grid-cols-2">
+                <div class="min-w-0">
+                  <label for="guess-input" class="mb-2 block text-sm font-semibold text-slate-200">Harf tahmini</label>
+                  <div class="flex flex-col gap-3 sm:flex-row">
+                    <input id="guess-input" type="text" maxlength="1" disabled placeholder="A"
+                      class="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 text-lg uppercase text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-400/20 disabled:cursor-not-allowed disabled:opacity-60" />
+                    <button id="guess-button" disabled class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+                      Tahmin Et
+                    </button>
+                  </div>
+                </div>
+                <div class="min-w-0">
+                  <label for="word-guess-input" class="mb-2 block text-sm font-semibold text-slate-200">Kelime tahmini</label>
+                  <div class="flex flex-col gap-3 sm:flex-row">
+                    <input id="word-guess-input" type="text" disabled placeholder="Kelimeyi yaz"
+                      class="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 text-lg uppercase text-slate-100 outline-none placeholder:text-slate-600 focus:border-violet-400/70 focus:ring-2 focus:ring-violet-400/20 disabled:cursor-not-allowed disabled:opacity-60" />
+                    <button id="word-guess-button" disabled class="w-full rounded-xl bg-emerald-500 px-4 py-3 font-semibold text-white transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+                      Kelimeyi Dene
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-5 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+                <div class="rounded-2xl border border-white/10 bg-slate-950/50 p-4 min-w-0">
+                  <p class="text-sm font-semibold text-slate-200">Yanlış tahminler</p>
+                  <div id="wrong-letters" class="mt-3 flex flex-wrap gap-2"></div>
+                </div>
+                <div class="rounded-2xl border border-white/10 bg-slate-950/50 p-4 min-w-0">
+                  <p class="text-sm font-semibold text-slate-200">Durum</p>
+                  <p class="mt-2 text-sm leading-6 text-slate-300">
+                    Harfleri deneyerek kelimeyi aç. Bütün kelimeyi bildiğinde yeni kelimeye geçilir ve skor yükselir.
+                  </p>
+                  <p class="mt-3 text-xs text-slate-500">İpucu: Zorluk yükseldikçe puan da artar.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="start-placeholder" class="flex min-h-[420px] flex-col items-center justify-center rounded-3xl border border-dashed border-white/10 bg-white/5 p-8 text-center">
+          <div class="max-w-lg">
+            <p class="display-font text-2xl font-bold text-white">Oyun henüz başlamadı</p>
+            <p class="mt-3 text-sm leading-6 text-slate-400">
+              Soldan bir avatar seç, kullanıcı adını gir ve oyunu başlat. Oyun alanı burada açılacak.
+            </p>
+          </div>
+        </div>
+
+        <div id="result-area" class="mt-5 hidden rounded-3xl border border-white/10 bg-white/5 p-5 text-center">
+          <h3 id="result-message" class="display-font text-3xl font-bold text-white"></h3>
+          <p class="mt-3 text-slate-300">Gizli kelime: <span id="final-word" class="mono-font text-2xl font-bold text-cyan-300"></span></p>
+          <div class="mt-5 flex flex-wrap justify-center gap-3">
+            <button id="restart-button" type="button" class="rounded-2xl bg-indigo-500 px-5 py-3 font-semibold text-white transition hover:bg-indigo-400" onclick="location.reload()">Yeni oyuna başla</button>
+            <button id="show-leaderboard-after-end" type="button" class="rounded-2xl bg-slate-800 px-5 py-3 font-semibold text-white transition hover:bg-slate-700">Liderliği göster</button>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="leaderboard-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
+    <div class="glass w-full max-w-3xl rounded-3xl p-5 md:p-6">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.35em] text-amber-300/90">Top 10</p>
+          <h3 class="display-font mt-1 text-2xl font-bold text-white">Liderlik Tablosu</h3>
+        </div>
+        <button id="close-leaderboard-button" type="button" class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/15">Kapat</button>
+      </div>
+      <div class="mt-4 overflow-hidden rounded-2xl border border-white/10">
+        <table class="min-w-full divide-y divide-white/10">
+          <thead class="bg-slate-950/60 text-left text-xs uppercase tracking-[0.25em] text-slate-400">
+            <tr>
+              <th class="px-4 py-3">Sıra</th>
+              <th class="px-4 py-3">Kullanıcı</th>
+              <th class="px-4 py-3 text-right">Skor</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-body" class="divide-y divide-white/10 bg-slate-950/40 text-sm text-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="info-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
+    <div class="glass w-full max-w-2xl rounded-3xl p-5 md:p-6">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.35em] text-cyan-300/90">Yardım</p>
+          <h3 class="display-font mt-1 text-2xl font-bold text-white">Nasıl oynanır?</h3>
+        </div>
+        <button id="close-info-button" type="button" class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/15">Kapat</button>
+      </div>
+      <div class="mt-4 space-y-3 text-sm leading-6 text-slate-300">
+        <p>1. Kullanıcı adını yaz, zorluk ve can sayısını seç, sonra oyunu başlat.</p>
+        <p>2. Tek harf deneyerek kelimeyi aç. Doğru harfler maskeyi açar, yanlış harfler can düşürür.</p>
+        <p>3. Kelimenin tamamını da tahmin edebilirsin. Doğruysa yeni kelimeye geçilir ve skor artar.</p>
+        <p>4. Oyun bittiğinde skorun otomatik olarak kaydedilir ve leaderboard’da görünür.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = window.__WORD_GUESS_API_BASE_URL__ || 'http://localhost:7002/api/Game';
+
+    const AVATAR_OPTIONS = [
+      { id: 'king', name: 'Kral', url: 'images/king.png' },
+      { id: 'knight', name: 'Şövalye', url: 'images/knight.png' },
+      { id: 'mage', name: 'Büyücü', url: 'images/mage.png' },
+      { id: 'death', name: 'Ölüm', url: 'images/death.png' },
+      { id: 'archer', name: 'Okçu', url: 'images/archer.png' }
+    ];
+
+    const state = {
+      currentGameId: null,
+      currentAvatarId: localStorage.getItem('wordguess.avatar') || 'king',
+      previousTotalScore: 0,
+      maxGameLives: 5,
+      backendHealthy: false,
+    };
+
+    const els = {};
+
+    function bindElements() {
+      const ids = [
+        'difficulty', 'life-count', 'username-input', 'avatar-options',
+        'player-avatar', 'avatar-name-display', 'player-avatar-game', 'avatar-name-display-game',
+        'message-box', 'game-container', 'start-placeholder', 'guess-input',
+        'guess-button', 'word-guess-input', 'word-guess-button', 'masked-word', 'lives-left',
+        'wrong-letters', 'result-area', 'result-message', 'final-word', 'words-guessed',
+        'total-score', 'current-health-display', 'health-bar', 'leaderboard-modal', 'leaderboard-body',
+        'leaderboard-icon-button', 'close-leaderboard-button', 'info-button', 'info-modal',
+        'close-info-button', 'show-leaderboard-after-end', 'avatar-selection-area',
+        'start-game-button', 'backend-status', 'restart-button'
+      ];
+
+      ids.forEach((id) => { els[id] = document.getElementById(id); });
+    }
+
+    function selectedAvatar() {
+      return AVATAR_OPTIONS.find((item) => item.id === state.currentAvatarId) || AVATAR_OPTIONS[0];
+    }
+
+    function showMessage(text, type = 'info') {
+      const box = els['message-box'];
+      box.classList.remove('hidden', 'border-sky-400/20', 'bg-sky-500/10', 'text-sky-100', 'border-emerald-400/20', 'bg-emerald-500/10', 'text-emerald-100', 'border-rose-400/20', 'bg-rose-500/10', 'text-rose-100');
+
+      if (type === 'success') {
+        box.classList.add('border-emerald-400/20', 'bg-emerald-500/10', 'text-emerald-100');
+      } else if (type === 'error') {
+        box.classList.add('border-rose-400/20', 'bg-rose-500/10', 'text-rose-100');
+      } else {
+        box.classList.add('border-sky-400/20', 'bg-sky-500/10', 'text-sky-100');
+      }
+
+      box.textContent = text;
+      box.classList.add('slide-up');
+    }
+
+    function renderAvatarOptions() {
+      els['avatar-options'].innerHTML = AVATAR_OPTIONS.map((avatar) => `
+        <button type="button" data-avatar-id="${avatar.id}" class="avatar-btn rounded-xl p-2 text-center text-slate-100 transition">
+          <div class="overflow-hidden rounded-lg bg-slate-950/60 p-1.5">
+            <img src="${avatar.url}" alt="${avatar.name}" class="mx-auto h-14 w-full object-contain sm:h-16">
+          </div>
+          <div class="mt-1 px-1">
+            <p class="truncate text-xs font-semibold text-white">${avatar.name}</p>
+          </div>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('[data-avatar-id]').forEach((btn) => {
+        btn.addEventListener('click', () => selectAvatar(btn.dataset.avatarId));
+      });
+
+      selectAvatar(state.currentAvatarId);
+    }
+
+    function selectAvatar(id) {
+      state.currentAvatarId = id;
+      localStorage.setItem('wordguess.avatar', id);
+
+      document.querySelectorAll('[data-avatar-id]').forEach((btn) => {
+        btn.classList.toggle('avatar-selected', btn.dataset.avatarId === id);
+      });
+
+      const avatar = selectedAvatar();
+      [els['player-avatar'], els['player-avatar-game']].forEach((img) => {
+        img.src = avatar.url;
+        img.classList.remove('hidden');
+      });
+      els['avatar-name-display'].textContent = avatar.name;
+      els['avatar-name-display-game'].textContent = avatar.name;
+    }
+
+    function renderMaskedWord(masked) {
+      els['masked-word'].textContent = masked;
+    }
+
+    function renderHealthBar(livesLeft) {
+      const ratio = state.maxGameLives > 0 ? Math.max(0, livesLeft) / state.maxGameLives : 0;
+      const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+      els['health-bar'].style.width = `${pct}%`;
+      els['current-health-display'].textContent = `${livesLeft} / ${state.maxGameLives}`;
+    }
+
+    function setGameVisible(visible) {
+      els['game-container'].classList.toggle('hidden', !visible);
+      els['start-placeholder'].classList.toggle('hidden', visible);
+    }
+
+    function setInputsEnabled(enabled) {
+      els['guess-input'].disabled = !enabled;
+      els['guess-button'].disabled = !enabled;
+      els['word-guess-input'].disabled = !enabled;
+      els['word-guess-button'].disabled = !enabled;
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+      try {
+        return await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    function livesForDifficulty(difficulty) {
+      return {
+        1: 3,
+        2: 5,
+        3: 7
+      }[difficulty] || 5;
+    }
+
+    function updateLifeDisplay() {
+      const difficulty = Number(els['difficulty'].value);
+      const lives = livesForDifficulty(difficulty);
+      const select = els['life-count'];
+
+      select.innerHTML = `
+        <option value="${lives}" selected>${lives} can</option>
+      `;
+      select.value = String(lives);
+    }
+
+    async function checkBackendStatus() {
+      const chip = els['backend-status'];
+      if (!chip) return;
+
+      try {
+        const response = await fetchWithTimeout(`${API_BASE_URL}/health`, {}, 2500);
+        if (!response.ok) throw new Error('health check failed');
+
+        state.backendHealthy = true;
+        chip.textContent = 'Backend: aktif';
+        chip.className = 'floating-chip border-emerald-400/20 bg-emerald-500/10 text-emerald-100';
+      } catch (error) {
+        state.backendHealthy = false;
+        chip.textContent = 'Backend: yanıt yok';
+        chip.className = 'floating-chip border-rose-400/20 bg-rose-500/10 text-rose-100';
+      }
+    }
+
+    function openModal(modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function showLeaderboard() {
+      els['leaderboard-body'].innerHTML = '<tr><td colspan="3" class="px-4 py-6 text-center text-slate-400">Sıralama yükleniyor...</td></tr>';
+
+      try {
+        const response = await fetchWithTimeout(`${API_BASE_URL}/leaderboard`);
+        if (!response.ok) throw new Error('Leaderboard yüklenemedi.');
+
+        const data = await response.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          els['leaderboard-body'].innerHTML = '<tr><td colspan="3" class="px-4 py-6 text-center text-slate-400">Henüz skor kaydedilmemiş.</td></tr>';
+          return;
+        }
+
+        els['leaderboard-body'].innerHTML = data.map((entry, index) => `
+          <tr class="${index % 2 === 0 ? 'bg-white/0' : 'bg-white/[0.03]'}">
+            <td class="px-4 py-4 font-semibold text-slate-400">${index + 1}</td>
+            <td class="px-4 py-4 font-medium text-white">${entry.username}</td>
+            <td class="px-4 py-4 text-right font-bold text-cyan-300">${entry.totalScore}</td>
+          </tr>
+        `).join('');
+      } catch (error) {
+        els['leaderboard-body'].innerHTML = '<tr><td colspan="3" class="px-4 py-6 text-center text-rose-300">Sıralama alınamadı.</td></tr>';
+        console.error(error);
+      }
+    }
+
+    async function saveScore(username, score) {
+      try {
+        const response = await fetchWithTimeout(`${API_BASE_URL}/score`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, totalScore: score })
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('Skor kaydı başarısız:', errorText);
+        }
+      } catch (error) {
+        console.error('Skor kaydetme hatası:', error);
+      } finally {
+        await showLeaderboard();
+        openModal(els['leaderboard-modal']);
+      }
+    }
+
+    function endGame(status, finalWord, totalScore) {
+      setInputsEnabled(false);
+      els['game-container'].classList.add('hidden');
+      els['result-area'].classList.remove('hidden');
+
+      const username = els['username-input'].value.trim();
+      els['final-word'].textContent = (finalWord || '').toUpperCase();
+
+      if (status === 'won') {
+        els['result-message'].textContent = `Tebrikler. Tüm kelimeleri çözdün. Skor: ${totalScore}`;
+      } else {
+        els['result-message'].textContent = `Oyun bitti. Canın kalmadı. Skor: ${totalScore}`;
+      }
+
+      if (username.length > 0) {
+        saveScore(username, totalScore);
+      }
+    }
+
+    function updateGameUI(data) {
+      renderMaskedWord(data.masked_word);
+      els['lives-left'].textContent = data.lives_left;
+      els['words-guessed'].textContent = data.words_guessed_count;
+      els['total-score'].textContent = data.total_score;
+      renderHealthBar(data.lives_left);
+
+      const wrongLetters = Array.isArray(data.wrong_letters) ? data.wrong_letters : [];
+      els['wrong-letters'].innerHTML = wrongLetters.length > 0
+        ? wrongLetters.map((char) => `<span class="rounded-full bg-rose-500/15 px-3 py-1 text-sm font-bold text-rose-200 ring-1 ring-rose-400/20">${char.toUpperCase()}</span>`).join('')
+        : '<span class="text-sm text-slate-500">Henüz yanlış tahmin yok.</span>';
+
+      if (data.status === 'won') {
+        endGame('won', data.word || data.masked_word, data.total_score);
+        return;
+      }
+
+      if (data.status === 'lost') {
+        endGame('lost', data.word || '', data.total_score);
+        return;
+      }
+
+      const currentScore = data.total_score;
+      if (currentScore > state.previousTotalScore) {
+        showMessage('Kelime doğru! Yeni kelimeye geçildi.', 'success');
+      } else if (data.correct || data.correct_guess) {
+        showMessage('Doğru harf!', 'success');
+      } else {
+        showMessage('Yanlış tahmin.', 'error');
+      }
+
+      state.previousTotalScore = currentScore;
+    }
+
+    async function startGame() {
+      const username = els['username-input'].value.trim();
+      if (username.length === 0) {
+        showMessage('Skoru kaydetmek için kullanıcı adı girmen gerekiyor.', 'error');
+        els['username-input'].focus();
+        return;
+      }
+
+      await checkBackendStatus();
+      if (!state.backendHealthy) {
+        showMessage('Backend kapalı görünüyor. Önce API\'yi çalıştırman gerekiyor.', 'error');
+        return;
+      }
+
+      localStorage.setItem('wordguess.username', username);
+
+      const difficulty = Number(els['difficulty'].value);
+      const lives = livesForDifficulty(difficulty);
+      const startButton = document.getElementById('start-game-button');
+
+      showMessage('Yeni oyun hazırlanıyor...', 'info');
+      if (startButton) {
+        startButton.disabled = true;
+        startButton.dataset.originalText = startButton.textContent;
+        startButton.textContent = 'Hazırlanıyor...';
+      }
+
+      try {
+        const response = await fetchWithTimeout(`${API_BASE_URL}/new`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ difficulty })
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(errorText || 'Yeni oyun başlatılamadı.');
+        }
+
+        const data = await response.json();
+        state.currentGameId = data.game_id;
+        state.maxGameLives = data.lives_left;
+        state.previousTotalScore = 0;
+        els['life-count'].value = String(lives);
+
+        setGameVisible(true);
+        els['result-area'].classList.add('hidden');
+        setInputsEnabled(true);
+
+        renderMaskedWord('_'.repeat(data.word_length));
+        els['lives-left'].textContent = data.lives_left;
+        els['words-guessed'].textContent = '0';
+        els['total-score'].textContent = '0';
+        els['wrong-letters'].innerHTML = '<span class="text-sm text-slate-500">Henüz yanlış tahmin yok.</span>';
+        renderHealthBar(data.lives_left);
+
+        showMessage(`Oyun başladı. ${data.word_length} harfli kelime, ${data.lives_left} can.`, 'success');
+        els['guess-input'].focus();
+      } catch (error) {
+        console.error(error);
+        showMessage('Oyun başlatılamadı. Backend ve bağlantıyı kontrol et.', 'error');
+        setInputsEnabled(false);
+      } finally {
+        if (startButton) {
+          startButton.disabled = false;
+          startButton.textContent = startButton.dataset.originalText || 'Yeni Oyun Başlat';
+        }
+      }
+    }
+
+    async function makeGuess() {
+      if (!state.currentGameId) {
+        showMessage('Önce yeni bir oyun başlat.', 'error');
+        return;
+      }
+
+      const guess = els['guess-input'].value.trim().toLowerCase();
+      els['guess-input'].value = '';
+      if (guess.length !== 1) {
+        showMessage('Tek bir harf gir.', 'error');
+        return;
+      }
+
+      if (!/^[a-zçğıöşü]$/i.test(guess)) {
+        showMessage('Sadece harf kullan.', 'error');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/${state.currentGameId}/guess`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guess })
+        });
+
+        if (response.status === 400) {
+          const text = await response.text();
+          showMessage(text || 'Geçersiz tahmin.', 'info');
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error('Harf tahmini başarısız.');
+        }
+
+        const data = await response.json();
+        updateGameUI(data);
+        els['guess-input'].focus();
+      } catch (error) {
+        console.error(error);
+        showMessage('Tahmin gönderilemedi.', 'error');
+      }
+    }
+
+    async function makeWordGuess() {
+      if (!state.currentGameId) {
+        showMessage('Önce yeni bir oyun başlat.', 'error');
+        return;
+      }
+
+      const guess = els['word-guess-input'].value.trim().toLowerCase();
+      els['word-guess-input'].value = '';
+      if (guess.length < 2) {
+        showMessage('Geçerli bir kelime gir.', 'error');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/${state.currentGameId}/guess-word`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guess })
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          showMessage(text || 'Kelime tahmini başarısız.', 'error');
+          return;
+        }
+
+        const data = await response.json();
+        updateGameUI(data);
+        els['word-guess-input'].focus();
+      } catch (error) {
+        console.error(error);
+        showMessage('Kelime tahmini gönderilemedi.', 'error');
+      }
+    }
+
+    function wireEvents() {
+      els['start-game-button'].addEventListener('click', startGame);
+      els['guess-button'].addEventListener('click', makeGuess);
+      els['word-guess-button'].addEventListener('click', makeWordGuess);
+
+      els['guess-input'].addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !els['guess-input'].disabled) {
+          makeGuess();
+        }
+      });
+
+      els['word-guess-input'].addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !els['word-guess-input'].disabled) {
+          makeWordGuess();
+        }
+      });
+
+      els['leaderboard-icon-button'].addEventListener('click', async () => {
+        await showLeaderboard();
+        openModal(els['leaderboard-modal']);
+      });
+
+      els['close-leaderboard-button'].addEventListener('click', () => closeModal(els['leaderboard-modal']));
+      els['show-leaderboard-after-end'].addEventListener('click', async () => {
+        await showLeaderboard();
+        openModal(els['leaderboard-modal']);
+      });
+
+      els['info-button'].addEventListener('click', () => openModal(els['info-modal']));
+      els['close-info-button'].addEventListener('click', () => closeModal(els['info-modal']));
+
+      [els['leaderboard-modal'], els['info-modal']].forEach((modal) => {
+        modal.addEventListener('click', (event) => {
+          if (event.target === modal) {
+            closeModal(modal);
+          }
+        });
+      });
+    }
+
+    function restorePreferences() {
+      const savedUsername = localStorage.getItem('wordguess.username');
+      if (savedUsername) {
+        els['username-input'].value = savedUsername;
+      }
+
+      els['username-input'].addEventListener('input', () => {
+        localStorage.setItem('wordguess.username', els['username-input'].value);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      bindElements();
+      renderAvatarOptions();
+      restorePreferences();
+      wireEvents();
+      updateLifeDisplay();
+      checkBackendStatus();
+      setInterval(checkBackendStatus, 10000);
+      els['difficulty'].addEventListener('change', updateLifeDisplay);
+      setInputsEnabled(false);
+      renderHealthBar(0);
+      showMessage('Bir avatar seçip oyunu başlatabilirsin.', 'info');
+    });
+  </script>
+</body>
+</html>
